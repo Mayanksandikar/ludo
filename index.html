@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ludo Auto-Play — High Graphics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', 'Segoe UI', Roboto, Arial, sans-serif;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 25% 20%, rgba(217, 160, 74, 0.14), transparent 42%),
+        radial-gradient(circle at 75% 80%, rgba(180, 83, 9, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 50%, #1c1410 0%, #0d0907 78%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 14px;
+      user-select: none;
+    }
+
+    /* Tiny minimal floating corner controls */
+    .floating-controls {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(28, 20, 16, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(217, 160, 74, 0.42);
+      color: #f3e5c8;
+      font-size: 15px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(54, 38, 28, 0.9);
+      border-color: rgba(245, 208, 125, 0.75);
+      transform: translateY(-1px);
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Elevated Polished Mahogany & Brass Frame */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .board-frame {
+      position: relative;
+      width: 100%;
+      max-width: 670px;
+      aspect-ratio: 1 / 1;
+      border-radius: 26px;
+      padding: 16px;
+      background:
+        repeating-linear-gradient(
+          92deg,
+          rgba(255, 255, 255, 0.025) 0px,
+          rgba(255, 255, 255, 0.025) 2px,
+          transparent 2px,
+          transparent 7px
+        ),
+        linear-gradient(145deg, #4b2e1e 0%, #2a1810 48%, #3c2215 100%);
+      border: 3px solid #c99742;
+      box-shadow:
+        0 38px 90px rgba(0, 0, 0, 0.85),
+        0 0 0 1px rgba(255, 232, 173, 0.35),
+        inset 0 2px 6px rgba(255, 224, 150, 0.28),
+        inset 0 -8px 20px rgba(0, 0, 0, 0.65);
+      transition: box-shadow 0.4s ease;
+    }
+
+    /* Inner beveled brass trim */
+    .board-inner-brass {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 16px;
+      padding: 4px;
+      background: linear-gradient(135deg, #f3d285 0%, #9b6d21 30%, #e6be6a 60%, #7d5416 100%);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.55);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      background: #f5efe0;
+    }
+
+    /* Floating Realistic 3D Ivory Dice positioned near active corner */
+    .dice-dock {
+      position: absolute;
+      z-index: 20;
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      background: rgba(24, 16, 12, 0.72);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(230, 190, 106, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+      transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  right 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.3s ease,
+                  box-shadow 0.3s ease;
+      pointer-events: none;
+    }
+
+    .dice-dock.corner-0 { top: 28px; left: 28px; }
+    .dice-dock.corner-1 { top: 28px; right: 28px; }
+    .dice-dock.corner-2 { bottom: 28px; right: 28px; }
+    .dice-dock.corner-3 { bottom: 28px; left: 28px; }
+
+    .dice-3d {
+      width: 48px;
+      height: 48px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #fffdf7 0%, #f1e6cf 58%, #d7c7a5 100%);
+      border: 1px solid rgba(155, 109, 33, 0.35);
+      box-shadow:
+        inset -3px -4px 7px rgba(92, 68, 34, 0.25),
+        inset 2px 2px 5px rgba(255, 255, 255, 0.95),
+        0 6px 14px rgba(0, 0, 0, 0.48);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 6px;
+      gap: 2px;
+      transform-style: preserve-3d;
+    }
+
+    .dice-3d.rolling {
+      animation: diceTumble 0.48s cubic-bezier(0.25, 0.85, 0.35, 1.1) infinite;
+    }
+
+    @keyframes diceTumble {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-18deg) scale(1.1); }
+      50% { transform: rotate(15deg) scale(0.96); }
+      75% { transform: rotate(-12deg) scale(1.08); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+
+    .pip {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pip-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3d2c1e, #120c08);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    /* Clean Victory Overlay (NO countdown text) */
+    .overlay {
+      position: absolute;
+      inset: 20px;
+      border-radius: 12px;
+      background: rgba(14, 10, 7, 0.72);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .overlay.show {
+      display: flex;
+      animation: fadeIn 0.35s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .win-card {
+      width: 100%;
+      max-width: 320px;
+      background: linear-gradient(160deg, #2d1b12 0%, #160d09 100%);
+      border: 2px solid #d4a64c;
+      border-radius: 20px;
+      padding: 26px 22px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(212, 166, 76, 0.25);
+    }
+
+    .crown {
+      font-size: 46px;
+      line-height: 1;
+      filter: drop-shadow(0 6px 14px rgba(250, 204, 21, 0.55));
+      margin-bottom: 8px;
+    }
+
+    .win-title {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      margin-bottom: 14px;
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 240, 200, 0.06);
+      font-size: 13px;
+      font-weight: 700;
+      color: #f3e5c8;
+    }
+
+    .play-btn {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid rgba(255, 232, 173, 0.5);
+      border-radius: 12px;
+      background: linear-gradient(135deg, #d4a64c, #9a6c1d);
+      color: #1c1108;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .play-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    @media (max-width: 560px) {
+      .board-frame {
+        padding: 10px;
+        border-radius: 18px;
+      }
+      .dice-dock {
+        width: 50px;
+        height: 50px;
+        border-radius: 12px;
+      }
+      .dice-dock.corner-0 { top: 18px; left: 18px; }
+      .dice-dock.corner-1 { top: 18px; right: 18px; }
+      .dice-dock.corner-2 { bottom: 18px; right: 18px; }
+      .dice-dock.corner-3 { bottom: 18px; left: 18px; }
+      .dice-3d {
+        width: 38px;
+        height: 38px;
+        padding: 4px;
+      }
+      .pip-dot {
+        width: 7px;
+        height: 7px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Minimal Floating Corner Icons -->
+  <div class="floating-controls">
+    <button class="mini-btn" id="soundBtn" title="Sound">🔊</button>
+    <button class="mini-btn" id="fsBtn" title="Fullscreen">⛶</button>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <!-- Main 3D Mahogany & Brass Ludo Board -->
+    <main class="stage-wrap">
+      <div class="board-frame" id="boardFrame">
+        <div class="board-inner-brass">
+          <canvas id="ludoCanvas"></canvas>
+        </div>
+
+        <!-- Floating 3D Ivory Dice (moves to active player corner) -->
+        <div class="dice-dock corner-0" id="diceDock">
+          <div class="dice-3d" id="diceFace"></div>
+        </div>
+
+        <!-- Clean Victory Overlay (Silent 5s Auto-Restart) -->
+        <div class="overlay" id="winOverlay">
+          <div class="win-card" id="winCard">
+            <div class="crown">👑</div>
+            <div class="win-title" id="winTitle">RED WINS!</div>
+            <div class="rank-list" id="rankList"></div>
+            <button class="play-btn" id="playAgainBtn">▶ Play</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION & ROYAL PLAYERS
+    // =========================================================================
+    const GRID = 15;
+    const PLAYERS = [
+      {
+        id: 0,
+        name: 'RED',
+        main: '#c92a2a',
+        dark: '#6e1111',
+        light: '#ff8787',
+        velvetA: '#9b1c1c',
+        velvetB: '#4f0a0a',
+        glow: 'rgba(239, 68, 68, 0.55)',
+        startIndex: 0,
+        homeCells: [[1,1],[1,4],[4,1],[4,4]],
+        homeStretch: [[7,1],[7,2],[7,3],[7,4],[7,5]],
+        centerGoal: [7, 6]
+      },
+      {
+        id: 1,
+        name: 'GREEN',
+        main: '#0f8a5f',
+        dark: '#06422d',
+        light: '#6ee7b7',
+        velvetA: '#0b6e4b',
+        velvetB: '#043020',
+        glow: 'rgba(16, 185, 129, 0.55)',
+        startIndex: 13,
+        homeCells: [[1,10],[1,13],[4,10],[4,13]],
+        homeStretch: [[1,7],[2,7],[3,7],[4,7],[5,7]],
+        centerGoal: [6, 7]
+      },
+      {
+        id: 2,
+        name: 'YELLOW',
+        main: '#d99016',
+        dark: '#754604',
+        light: '#fde68a',
+        velvetA: '#b8760d',
+        velvetB: '#5c3603',
+        glow: 'rgba(245, 158, 11, 0.55)',
+        startIndex: 26,
+        homeCells: [[10,10],[10,13],[13,10],[13,13]],
+        homeStretch: [[7,13],[7,12],[7,11],[7,10],[7,9]],
+        centerGoal: [7, 8]
+      },
+      {
+        id: 3,
+        name: 'BLUE',
+        main: '#1d4ed8',
+        dark: '#0f256b',
+        light: '#93c5fd',
+        velvetA: '#1a42b3',
+        velvetB: '#0b1b4d',
+        glow: 'rgba(59, 130, 246, 0.55)',
+        startIndex: 39,
+        homeCells: [[10,1],[10,4],[13,1],[13,4]],
+        homeStretch: [[13,7],[12,7],[11,7],[10,7],[9,7]],
+        centerGoal: [8, 7]
+      }
+    ];
+
+    // Standard 52-cell outer clockwise Ludo track (row, col)
+    const MAIN_PATH = [
+      // Red start -> Green
+      [6,1],[6,2],[6,3],[6,4],[6,5],
+      [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+      [0,7],[0,8],
+      // Green start -> Yellow
+      [1,8],[2,8],[3,8],[4,8],[5,8],
+      [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],
+      [7,14],[8,14],
+      // Yellow start -> Blue
+      [8,13],[8,12],[8,11],[8,10],[8,9],
+      [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+      [14,7],[14,6],
+      // Blue start -> Red
+      [13,6],[12,6],[11,6],[10,6],[9,6],
+      [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+      [7,0],[6,0]
+    ];
+
+    // Safe star indices on MAIN_PATH (4 start squares + 4 star squares)
+    const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+    // Calm, comfortable viewing pace (slower than normal)
+    const TIMING = {
+      diceMs: 920,       // relaxed dice rolling animation
+      showRollMs: 700,   // clear pause showing the rolled number
+      hopMs: 350,        // smooth hop-by-hop pawn movement
+      turnPauseMs: 600   // brief breathing room between turns
+    };
+
+    // =========================================================================
+    // AUDIO ENGINE (Web Audio API — zero external assets)
+    // =========================================================================
+    let audioCtx = null;
+    let soundOn = true;
+
+    function ensureAudio() {
+      if (!soundOn) return null;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playSound(type) {
+      const ctxA = ensureAudio();
+      if (!ctxA) return;
+      const now = ctxA.currentTime;
+
+      if (type === 'dice') {
+        for (let i = 0; i < 6; i++) {
+          const osc = ctxA.createOscillator();
+          const gain = ctxA.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(160 + Math.random() * 140, now + i * 0.11);
+          gain.gain.setValueAtTime(0.055, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.004, now + i * 0.11 + 0.06);
+          osc.connect(gain);
+          gain.connect(ctxA.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.065);
+        }
+      } else if (type === 'hop') {
+        // Soft wooden tap
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.075);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.004, now + 0.085);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'capture') {
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.004, now + 0.32);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      } else if (type === 'home') {
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+          const osc = ctxA.createOscillator();
+          const gain = ctxA.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.004, now + idx * 0.09 + 0.26);
+          osc.connect(gain);
+          gain.connect(ctxA.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.28);
+        });
+      } else if (type === 'win') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          const osc = ctxA.createOscillator();
+          const gain = ctxA.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.12);
+          gain.gain.setValueAtTime(0.14, now + idx * 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.004, now + idx * 0.12 + 0.42);
+          osc.connect(gain);
+          gain.connect(ctxA.destination);
+          osc.start(now + idx * 0.12);
+          osc.stop(now + idx * 0.12 + 0.45);
+        });
+      }
+    }
+
+    // =========================================================================
+    // DOM REFERENCES
+    // =========================================================================
+    const canvas = document.getElementById('ludoCanvas');
+    const ctx = canvas.getContext('2d');
+    const boardFrame = document.getElementById('boardFrame');
+    const diceDock = document.getElementById('diceDock');
+    const diceFace = document.getElementById('diceFace');
+    const winOverlay = document.getElementById('winOverlay');
+    const winTitle = document.getElementById('winTitle');
+    const winCard = document.getElementById('winCard');
+    const rankList = document.getElementById('rankList');
+    const soundBtn = document.getElementById('soundBtn');
+    const fsBtn = document.getElementById('fsBtn');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    // =========================================================================
+    // GAME STATE
+    // =========================================================================
+    let pawns = [];
+    let currentPlayer = 0;
+    let diceValue = 6;
+    let isGameOver = false;
+    let consecutiveSixes = 0;
+    let phase = 'PAUSE'; // PAUSE | ROLLING | SHOW_ROLL | MOVING | GAMEOVER
+    let phaseTimer = 0;
+    let autoRestartTimeout = null;
+
+    // Animation & visual juice
+    let activeMove = null;
+    let particles = [];
+    let popups = [];
+    let screenShake = 0;
+    let boardSize = 600;
+    let cell = 40;
+
+    // =========================================================================
+    // RESPONSIVE CANVAS RESIZING
+    // =========================================================================
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const inner = Math.max(220, Math.floor(Math.min(rect.width, rect.height) - 8));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = inner * dpr;
+      canvas.height = inner * dpr;
+      canvas.style.width = inner + 'px';
+      canvas.style.height = inner + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      boardSize = inner;
+      cell = boardSize / GRID;
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // DICE UI RENDERING
+    // =========================================================================
+    const PIP_MAP = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    function renderDiceFace(val) {
+      const active = PIP_MAP[val] || [4];
+      diceFace.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'pip';
+        if (active.includes(i)) {
+          const dot = document.createElement('div');
+          dot.className = 'pip-dot';
+          slot.appendChild(dot);
+        }
+        diceFace.appendChild(slot);
+      }
+    }
+
+    function updateTurnUI() {
+      const p = PLAYERS[currentPlayer];
+      diceDock.className = `dice-dock corner-${currentPlayer}`;
+      diceDock.style.borderColor = p.light;
+      diceDock.style.boxShadow = `0 12px 28px rgba(0,0,0,0.68), 0 0 22px ${p.glow}`;
+    }
+
+    // =========================================================================
+    // COORDINATE & PATH HELPERS
+    // =========================================================================
+    function getCellForPawn(pawn, stepOverride = pawn.step) {
+      const p = PLAYERS[pawn.playerId];
+      if (stepOverride === -1) return p.homeCells[pawn.index];
+      if (stepOverride >= 0 && stepOverride <= 50) {
+        const idx = (p.startIndex + stepOverride) % 52;
+        return MAIN_PATH[idx];
+      }
+      if (stepOverride >= 51 && stepOverride <= 55) {
+        return p.homeStretch[stepOverride - 51];
+      }
+      return p.centerGoal;
+    }
+
+    function getMainTrackIndex(playerId, step) {
+      if (step < 0 || step > 50) return -1;
+      return (PLAYERS[playerId].startIndex + step) % 52;
+    }
+
+    // =========================================================================
+    // VISUAL JUICE: PARTICLES & FLOATING POPUPS
+    // =========================================================================
+    function spawnBurst(row, col, color, count = 22) {
+      const cx = (col + 0.5) * cell;
+      const cy = (row + 0.5) * cell;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+        const speed = 1.6 + Math.random() * 4.2;
+        particles.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 3 + Math.random() * 4,
+          color,
+          life: 1
+        });
+      }
+    }
+
+    function spawnPopup(text, row, col, color = '#fde047') {
+      popups.push({
+        text,
+        x: (col + 0.5) * cell,
+        y: (row + 0.2) * cell,
+        color,
+        life: 1
+      });
+    }
+
+    // =========================================================================
+    // SMART AI LOGIC
+    // =========================================================================
+    function getLegalMoves(playerId, roll) {
+      const myPawns = pawns.filter(p => p.playerId === playerId);
+      const legal = [];
+      for (const pawn of myPawns) {
+        if (pawn.step === 57) continue;
+        if (pawn.step === -1) {
+          if (roll === 6) legal.push(pawn);
+        } else if (pawn.step + roll <= 57) {
+          legal.push(pawn);
+        }
+      }
+      return legal;
+    }
+
+    function chooseBestPawn(playerId, roll) {
+      const legal = getLegalMoves(playerId, roll);
+      if (legal.length === 0) return null;
+      if (legal.length === 1) return legal[0];
+
+      let bestPawn = legal[0];
+      let bestScore = -9999;
+
+      for (const pawn of legal) {
+        let score = 0;
+        const nextStep = pawn.step === -1 ? 0 : pawn.step + roll;
+
+        // Priority 1: Reach Home!
+        if (nextStep === 57) score += 1000;
+        // Priority 2: Unlock from yard on 6
+        if (pawn.step === -1 && roll === 6) score += 450;
+
+        // Priority 3: Capture opponent pawn on non-safe tile
+        const targetTrackIdx = getMainTrackIndex(playerId, nextStep);
+        if (targetTrackIdx !== -1 && !SAFE_INDICES.has(targetTrackIdx)) {
+          const canCapture = pawns.some(
+            opp => opp.playerId !== playerId && getMainTrackIndex(opp.playerId, opp.step) === targetTrackIdx
+          );
+          if (canCapture) score += 800;
+        }
+
+        // Priority 4: Move onto a safe star square
+        if (targetTrackIdx !== -1 && SAFE_INDICES.has(targetTrackIdx)) {
+          score += 220;
+        }
+
+        // Priority 5: Enter home stretch
+        if (pawn.step <= 50 && nextStep > 50) score += 260;
+
+        // Priority 6: Advance furthest pawn
+        score += nextStep * 2.5 + Math.random() * 5;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestPawn = pawn;
+        }
+      }
+      return bestPawn;
+    }
+
+    // =========================================================================
+    // TURN FLOW & RESET
+    // =========================================================================
+    function startNewGame() {
+      if (autoRestartTimeout) {
+        clearTimeout(autoRestartTimeout);
+        autoRestartTimeout = null;
+      }
+      isGameOver = false;
+      currentPlayer = 0;
+      diceValue = 6;
+      consecutiveSixes = 0;
+      activeMove = null;
+      particles = [];
+      popups = [];
+      screenShake = 0;
+
+      pawns = [];
+      for (const p of PLAYERS) {
+        for (let i = 0; i < 4; i++) {
+          pawns.push({
+            playerId: p.id,
+            index: i,
+            step: -1,
+            drawR: p.homeCells[i][0],
+            drawC: p.homeCells[i][1],
+            hopY: 0
+          });
+        }
+      }
+
+      winOverlay.classList.remove('show');
+      renderDiceFace(diceValue);
+      updateTurnUI();
+      phase = 'PAUSE';
+      phaseTimer = TIMING.turnPauseMs;
+    }
+
+    function beginDiceRoll() {
+      phase = 'ROLLING';
+      phaseTimer = TIMING.diceMs;
+      diceFace.classList.add('rolling');
+      playSound('dice');
+    }
+
+    function finishDiceRoll() {
+      diceFace.classList.remove('rolling');
+      diceValue = Math.floor(Math.random() * 6) + 1;
+      renderDiceFace(diceValue);
+      phase = 'SHOW_ROLL';
+      phaseTimer = TIMING.showRollMs;
+    }
+
+    function executeRolledTurn() {
+      if (diceValue === 6) {
+        const pl = PLAYERS[currentPlayer];
+        spawnPopup('SIX!', pl.homeCells[0][0] + 1.5, pl.homeCells[0][1] + 1.5, '#fde047');
+        consecutiveSixes++;
+      } else {
+        consecutiveSixes = 0;
+      }
+
+      if (consecutiveSixes >= 3) {
+        consecutiveSixes = 0;
+        advanceTurn(false);
+        return;
+      }
+
+      const chosen = chooseBestPawn(currentPlayer, diceValue);
+      if (!chosen) {
+        advanceTurn(false);
+        return;
+      }
+
+      const startStep = chosen.step;
+      const targetStep = startStep === -1 ? 0 : startStep + diceValue;
+      const pathCells = [];
+      if (startStep === -1) {
+        pathCells.push({ step: 0, rc: getCellForPawn(chosen, 0) });
+      } else {
+        for (let s = startStep + 1; s <= targetStep; s++) {
+          pathCells.push({ step: s, rc: getCellForPawn(chosen, s) });
+        }
+      }
+
+      activeMove = {
+        pawn: chosen,
+        steps: pathCells,
+        idx: 0,
+        progress: 0,
+        fromRC: [chosen.drawR, chosen.drawC]
+      };
+      phase = 'MOVING';
+    }
+
+    function onMoveComplete(pawn, extraTurn) {
+      const targetTrackIdx = getMainTrackIndex(pawn.playerId, pawn.step);
+      const rc = getCellForPawn(pawn);
+
+      // Reached Home?
+      if (pawn.step === 57) {
+        playSound('home');
+        spawnBurst(rc[0], rc[1], PLAYERS[pawn.playerId].main, 30);
+        spawnPopup('HOME!', rc[0], rc[1], '#fde047');
+        extraTurn = true;
+      } else if (targetTrackIdx !== -1 && SAFE_INDICES.has(targetTrackIdx)) {
+        spawnPopup('SAFE!', rc[0], rc[1], '#7dd3fc');
+      }
+
+      // Check Captures on non-safe track cells
+      if (targetTrackIdx !== -1 && !SAFE_INDICES.has(targetTrackIdx)) {
+        const victims = pawns.filter(
+          opp => opp.playerId !== pawn.playerId && getMainTrackIndex(opp.playerId, opp.step) === targetTrackIdx
+        );
+        if (victims.length > 0) {
+          victims.forEach(v => {
+            v.step = -1;
+            const homeRC = PLAYERS[v.playerId].homeCells[v.index];
+            v.drawR = homeRC[0];
+            v.drawC = homeRC[1];
+            v.hopY = 0;
+          });
+          playSound('capture');
+          spawnBurst(rc[0], rc[1], PLAYERS[victims[0].playerId].main, 28);
+          spawnPopup('CAPTURE!', rc[0], rc[1], '#fb7185');
+          screenShake = 10;
+          extraTurn = true;
+        }
+      }
+
+      updateTurnUI();
+
+      // Check Win Condition
+      const done = pawns.filter(p => p.playerId === pawn.playerId && p.step === 57).length;
+      if (done === 4) {
+        triggerWin(pawn.playerId);
+        return;
+      }
+
+      advanceTurn(extraTurn);
+    }
+
+    function advanceTurn(keepTurn) {
+      if (!keepTurn) {
+        currentPlayer = (currentPlayer + 1) % 4;
+        consecutiveSixes = 0;
+      }
+      updateTurnUI();
+      phase = 'PAUSE';
+      phaseTimer = TIMING.turnPauseMs;
+    }
+
+    function triggerWin(pid) {
+      isGameOver = true;
+      phase = 'GAMEOVER';
+      playSound('win');
+
+      const w = PLAYERS[pid];
+      winTitle.textContent = `${w.name} WINS!`;
+      winTitle.style.color = w.light;
+      winCard.style.borderColor = w.light;
+      winCard.style.boxShadow = `0 24px 60px rgba(0,0,0,0.85), 0 0 38px ${w.glow}`;
+
+      const ranked = PLAYERS.map(pl => {
+        const my = pawns.filter(t => t.playerId === pl.id);
+        const home = my.filter(t => t.step === 57).length;
+        const totalSteps = my.reduce((acc, t) => acc + Math.max(0, t.step), 0);
+        return { pl, home, totalSteps };
+      }).sort((a, b) => b.home - a.home || b.totalSteps - a.totalSteps);
+
+      rankList.innerHTML = ranked.map((item, i) => `
+        <div class="rank-row" style="border-left: 4px solid ${item.pl.main}">
+          <span>#${i + 1} ${item.pl.name}</span>
+          <span style="color:${item.pl.light}">${item.home}/4</span>
+        </div>
+      `).join('');
+
+      winOverlay.classList.add('show');
+
+      for (let i = 0; i < 4; i++) {
+        spawnBurst(7, 7, PLAYERS[i].main, 22);
+      }
+
+      // Silent auto-restart after 5 seconds (no countdown text displayed)
+      autoRestartTimeout = setTimeout(() => {
+        startNewGame();
+      }, 5000);
+    }
+
+    // =========================================================================
+    // ULTRA-PREMIUM 3D GRAPHICS DRAWING
+    // =========================================================================
+    function drawStar(cx, cy, r, fill, stroke) {
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const outer = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+        const inner = outer + Math.PI / 5;
+        ctx.lineTo(cx + Math.cos(outer) * r, cy + Math.sin(outer) * r);
+        ctx.lineTo(cx + Math.cos(inner) * (r * 0.45), cy + Math.sin(inner) * (r * 0.45));
+      }
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawYard(row, col, player) {
+      const x = col * cell;
+      const y = row * cell;
+      const w = 6 * cell;
+
+      // Royal velvet base gradient
+      const vGrad = ctx.createRadialGradient(x + w * 0.35, y + w * 0.3, w * 0.08, x + w * 0.5, y + w * 0.5, w * 0.8);
+      vGrad.addColorStop(0, player.velvetA);
+      vGrad.addColorStop(1, player.velvetB);
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(x, y, w, w);
+
+      // Subtle concentric sculpted velvet rings
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 224, 150, 0.14)';
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + w / 2, w * (0.2 + i * 0.11), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Gold-trimmed inner ivory sanctuary
+      const pad = cell * 0.82;
+      const ix = x + pad;
+      const iy = y + pad;
+      const iw = w - pad * 2;
+      ctx.save();
+      const ivGrad = ctx.createLinearGradient(ix, iy, ix + iw, iy + iw);
+      ivGrad.addColorStop(0, '#fffdf7');
+      ivGrad.addColorStop(1, '#e8dcc2');
+      ctx.fillStyle = ivGrad;
+      ctx.beginPath();
+      ctx.roundRect(ix, iy, iw, iw, cell * 0.42);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#c99742';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // Active turn glowing corner ring
+      if (!isGameOver && currentPlayer === player.id) {
+        const pulse = 0.45 + Math.sin(performance.now() * 0.005) * 0.35;
+        ctx.save();
+        ctx.strokeStyle = player.light;
+        ctx.globalAlpha = pulse;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x + 3, y + 3, w - 6, w - 6);
+        ctx.restore();
+      }
+
+      // 4 gold-trimmed sculpted pawn pedestals
+      for (const [hr, hc] of player.homeCells) {
+        const cx = (hc + 0.5) * cell;
+        const cy = (hr + 0.5) * cell;
+
+        // Outer gold ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.5, 0, Math.PI * 2);
+        const gRing = ctx.createLinearGradient(cx - cell * 0.4, cy - cell * 0.4, cx + cell * 0.4, cy + cell * 0.4);
+        gRing.addColorStop(0, '#f3d285');
+        gRing.addColorStop(1, '#8c6018');
+        ctx.fillStyle = gRing;
+        ctx.fill();
+
+        // Recessed velvet well
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * 0.41, 0, Math.PI * 2);
+        const pg = ctx.createRadialGradient(cx + 2, cy + 2, 1, cx, cy, cell * 0.42);
+        pg.addColorStop(0, player.main);
+        pg.addColorStop(1, player.dark);
+        ctx.fillStyle = pg;
+        ctx.fill();
+      }
+    }
+
+    function drawBoard() {
+      // Base ivory board
+      ctx.fillStyle = '#e7dcc5';
+      ctx.fillRect(0, 0, boardSize, boardSize);
+
+      // Glossy enamel ivory tiles with recessed bevels
+      for (let r = 0; r < GRID; r++) {
+        for (let c = 0; c < GRID; c++) {
+          const inCorner = (r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c < 6) || (r > 8 && c > 8);
+          const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+          if (inCorner || inCenter) continue;
+
+          const x = c * cell;
+          const y = r * cell;
+          const tg = ctx.createLinearGradient(x, y, x + cell, y + cell);
+          tg.addColorStop(0, '#fffdf7');
+          tg.addColorStop(1, '#ede3cf');
+          ctx.fillStyle = tg;
+          ctx.fillRect(x, y, cell, cell);
+
+          ctx.strokeStyle = 'rgba(139, 108, 66, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+
+          // Top-left bevel highlight
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.beginPath();
+          ctx.moveTo(x + 1, y + cell - 1);
+          ctx.lineTo(x + 1, y + 1);
+          ctx.lineTo(x + cell - 1, y + 1);
+          ctx.stroke();
+        }
+      }
+
+      // Colored home stretches & ornate start tiles
+      PLAYERS.forEach(p => {
+        const startRC = MAIN_PATH[p.startIndex];
+        const sx = startRC[1] * cell;
+        const sy = startRC[0] * cell;
+        const sg = ctx.createLinearGradient(sx, sy, sx + cell, sy + cell);
+        sg.addColorStop(0, p.light);
+        sg.addColorStop(0.55, p.main);
+        sg.addColorStop(1, p.dark);
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx + 1, sy + 1, cell - 2, cell - 2);
+        drawStar(sx + cell / 2, sy + cell / 2, cell * 0.28, '#fef08a', '#7c5312');
+
+        for (const [r, c] of p.homeStretch) {
+          const x = c * cell;
+          const y = r * cell;
+          const g = ctx.createLinearGradient(x, y, x + cell, y + cell);
+          g.addColorStop(0, p.light);
+          g.addColorStop(0.65, p.main);
+          g.addColorStop(1, p.dark);
+          ctx.fillStyle = g;
+          ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          ctx.strokeStyle = 'rgba(255, 232, 173, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 1.5, y + 1.5, cell - 3, cell - 3);
+        }
+      });
+
+      // Ornate metallic gold star safe zones
+      [8, 21, 34, 47].forEach(idx => {
+        const [r, c] = MAIN_PATH[idx];
+        const cx = (c + 0.5) * cell;
+        const cy = (r + 0.5) * cell;
+        drawStar(cx, cy, cell * 0.31, '#e6be6a', '#785010');
+      });
+
+      // 4 Royal Velvet Home Yards
+      drawYard(0, 0, PLAYERS[0]);
+      drawYard(0, 9, PLAYERS[1]);
+      drawYard(9, 9, PLAYERS[2]);
+      drawYard(9, 0, PLAYERS[3]);
+
+      // Radiant stained-glass style Center Home Triangles
+      const x0 = 6 * cell, y0 = 6 * cell, w = 3 * cell;
+      const cx = 7.5 * cell, cy = 7.5 * cell;
+      const tris = [
+        { p: PLAYERS[0], pts: [[x0, y0], [x0, y0 + w], [cx, cy]] },
+        { p: PLAYERS[1], pts: [[x0, y0], [x0 + w, y0], [cx, cy]] },
+        { p: PLAYERS[2], pts: [[x0 + w, y0], [x0 + w, y0 + w], [cx, cy]] },
+        { p: PLAYERS[3], pts: [[x0, y0 + w], [x0 + w, y0 + w], [cx, cy]] }
+      ];
+      tris.forEach(t => {
+        ctx.beginPath();
+        ctx.moveTo(t.pts[0][0], t.pts[0][1]);
+        ctx.lineTo(t.pts[1][0], t.pts[1][1]);
+        ctx.lineTo(t.pts[2][0], t.pts[2][1]);
+        ctx.closePath();
+        const tg = ctx.createRadialGradient(cx, cy, cell * 0.1, cx, cy, cell * 1.95);
+        tg.addColorStop(0, '#fffdf7');
+        tg.addColorStop(0.28, t.p.light);
+        tg.addColorStop(0.7, t.p.main);
+        tg.addColorStop(1, t.p.dark);
+        ctx.fillStyle = tg;
+        ctx.fill();
+        ctx.strokeStyle = '#e6be6a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+
+      // Glowing gold medallion emblem in center
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.45, 0, Math.PI * 2);
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+      ctx.shadowBlur = 16;
+      const med = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, cell * 0.45);
+      med.addColorStop(0, '#3d281a');
+      med.addColorStop(1, '#140c08');
+      ctx.fillStyle = med;
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#f3d285';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      drawStar(cx, cy, cell * 0.25, '#fde047', '#926515');
+      ctx.restore();
+    }
+
+    function drawPawns() {
+      const groups = new Map();
+      pawns.forEach(p => {
+        const key = `${Math.round(p.drawR * 2)},${Math.round(p.drawC * 2)}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(p);
+      });
+
+      const offsets = [
+        [0, 0],
+        [-0.18, -0.18],
+        [0.18, 0.18],
+        [-0.18, 0.18],
+        [0.18, -0.18]
+      ];
+
+      groups.forEach(list => {
+        list.forEach((pawn, i) => {
+          const pl = PLAYERS[pawn.playerId];
+          const off = list.length > 1 ? offsets[i % offsets.length] : [0, 0];
+          const scale = list.length > 1 ? 0.8 : 1;
+          const baseX = (pawn.drawC + 0.5 + off[0]) * cell;
+          const baseY = (pawn.drawR + 0.5 + off[1]) * cell;
+          const y = baseY - pawn.hopY;
+          const r = cell * 0.35 * scale;
+
+          // Dynamic grounded contact shadow (softens & widens while hopping)
+          const liftFactor = Math.min(1, pawn.hopY / (cell * 0.6));
+          ctx.beginPath();
+          ctx.ellipse(
+            baseX + liftFactor * 4,
+            baseY + r * 0.45 + liftFactor * 4,
+            r * (0.9 + liftFactor * 0.25),
+            r * (0.46 + liftFactor * 0.1),
+            0, 0, Math.PI * 2
+          );
+          ctx.fillStyle = `rgba(15, 10, 6, ${0.42 - liftFactor * 0.18})`;
+          ctx.fill();
+
+          // Metallic brass base collar
+          ctx.beginPath();
+          ctx.arc(baseX, y + r * 0.12, r * 0.96, 0, Math.PI * 2);
+          ctx.fillStyle = '#c99742';
+          ctx.fill();
+
+          // Realistic 3D glossy sculpted pawn dome
+          const grad = ctx.createRadialGradient(baseX - r * 0.32, y - r * 0.36, r * 0.1, baseX, y, r * 1.1);
+          grad.addColorStop(0, '#ffffff');
+          grad.addColorStop(0.24, pl.light);
+          grad.addColorStop(0.62, pl.main);
+          grad.addColorStop(1, pl.dark);
+
+          ctx.beginPath();
+          ctx.arc(baseX, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+
+          // Rim lighting edge
+          ctx.strokeStyle = 'rgba(255, 245, 214, 0.85)';
+          ctx.lineWidth = 1.8 * scale;
+          ctx.stroke();
+
+          // Sculpted crown ring
+          ctx.beginPath();
+          ctx.arc(baseX, y, r * 0.48, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.lineWidth = 1.2 * scale;
+          ctx.stroke();
+
+          // Crisp specular highlight
+          ctx.beginPath();
+          ctx.ellipse(baseX - r * 0.28, y - r * 0.3, r * 0.24, r * 0.14, -0.6, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.fill();
+        });
+      });
+    }
+
+    function drawEffects(dt) {
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.95;
+        p.vy *= 0.95;
+        p.life -= dt * 0.0018;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating popups
+      for (let i = popups.length - 1; i >= 0; i--) {
+        const pop = popups[i];
+        pop.y -= dt * 0.045;
+        pop.life -= dt * 0.0011;
+        if (pop.life <= 0) {
+          popups.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, pop.life);
+        ctx.font = `900 ${Math.max(14, cell * 0.44)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(7, 11, 20, 0.85)';
+        ctx.strokeText(pop.text, pop.x, pop.y);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // MAIN GAME LOOP
+    // =========================================================================
+    let lastTime = 0;
+
+    function tick(now) {
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(50, now - lastTime);
+      lastTime = now;
+
+      if (phase === 'PAUSE') {
+        phaseTimer -= dt;
+        if (phaseTimer <= 0) beginDiceRoll();
+      } else if (phase === 'ROLLING') {
+        phaseTimer -= dt;
+        if (Math.random() < 0.24) {
+          renderDiceFace(Math.floor(Math.random() * 6) + 1);
+        }
+        if (phaseTimer <= 0) finishDiceRoll();
+      } else if (phase === 'SHOW_ROLL') {
+        phaseTimer -= dt;
+        if (phaseTimer <= 0) executeRolledTurn();
+      } else if (phase === 'MOVING' && activeMove) {
+        activeMove.progress += dt / TIMING.hopMs;
+        const target = activeMove.steps[activeMove.idx];
+
+        if (activeMove.progress >= 1) {
+          activeMove.pawn.step = target.step;
+          activeMove.pawn.drawR = target.rc[0];
+          activeMove.pawn.drawC = target.rc[1];
+          activeMove.pawn.hopY = 0;
+          activeMove.fromRC = target.rc;
+          activeMove.progress = 0;
+          activeMove.idx++;
+          playSound('hop');
+
+          if (activeMove.idx >= activeMove.steps.length) {
+            const donePawn = activeMove.pawn;
+            activeMove = null;
+            onMoveComplete(donePawn, diceValue === 6);
+          }
+        } else {
+          const t = activeMove.progress;
+          // Smooth ease-in-out interpolation for calm hop
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          activeMove.pawn.drawR = activeMove.fromRC[0] + (target.rc[0] - activeMove.fromRC[0]) * ease;
+          activeMove.pawn.drawC = activeMove.fromRC[1] + (target.rc[1] - activeMove.fromRC[1]) * ease;
+          activeMove.pawn.hopY = Math.sin(t * Math.PI) * (cell * 0.58);
+        }
+      }
+
+      ctx.save();
+      if (screenShake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        screenShake *= 0.86;
+      } else {
+        screenShake = 0;
+      }
+
+      drawBoard();
+      drawPawns();
+      drawEffects(dt);
+      ctx.restore();
+
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // CONTROLS
+    // =========================================================================
+    soundBtn.addEventListener('click', () => {
+      soundOn = !soundOn;
+      soundBtn.textContent = soundOn ? '🔊' : '🔇';
+    });
+
+    fsBtn.addEventListener('click', () => {
+      const shell = document.getElementById('appShell');
+      if (!document.fullscreenElement) shell.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    });
+
+    playAgainBtn.addEventListener('click', startNewGame);
+
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      startNewGame();
+      requestAnimationFrame(tick);
+    });
+  </script>
+</body>
+</html>
